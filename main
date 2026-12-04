@@ -13,7 +13,8 @@ set -x
 
 echo "starting freesurfer validator"
 
-time singularity exec -e docker://brainlife/validator-neuro-freesurfer:1.0 ./validate.py
+# Set the bundled module path inside the container, after Singularity handles its environment.
+time singularity exec -e docker://brainlife/validator-neuro-freesurfer:1.0 env PYTHONPATH=/freesurfer-stats ./validate.py
 
 time singularity exec -e -B `pwd`/license.txt:/usr/local/freesurfer/license.txt docker://brainlife/freesurfer-mini:6.0.1 ./convert.sh
 
