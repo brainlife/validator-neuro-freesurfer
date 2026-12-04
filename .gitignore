@@ -5,3 +5,4 @@ license.txt
 output
 secondary
 product.json
+__pycache__/
