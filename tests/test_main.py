@@ -16,6 +16,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "brainlife/validator-neuro-freesurfer:1.0"
+CONVERT_IMAGE = "brainlife/freesurfer-mini:6.0.1"
 MISSING_PATH = "/__validator_missing_pythonpath__"
 IMPORT = "from freesurfer_stats import CorticalParcellationStats; print('import OK')"
 
@@ -47,6 +48,30 @@ class LauncherTests(unittest.TestCase):
         )
         self.assertEqual(repaired.returncode, 0, repaired.stdout + repaired.stderr)
         self.assertIn("import OK", repaired.stdout)
+
+    def test_convert_finds_freesurfer_with_overridden_environment(self):
+        # No MRI volumes and no license here: mri_convert may fail on its input, which is fine.
+        # What matters is that the shell finds it when PATH and FREESURFER_HOME are overridden.
+        with tempfile.TemporaryDirectory(prefix="freesurfer-convert-test-") as temporary:
+            work = Path(temporary).resolve()
+            shutil.copy2(ROOT / "convert.sh", work / "convert.sh")
+            (work / "config.json").write_text(json.dumps({"output": "subject"}))
+            (work / "secondary").mkdir()
+            result = subprocess.run(
+                [
+                    "docker", "run", "--rm", "--platform", "linux/amd64", "--network", "none",
+                    "--user", str(os.getuid()) + ":" + str(os.getgid()),
+                    "-v", str(work) + ":" + str(work), "-w", str(work),
+                    "-e", "PATH=/usr/local/bin:/usr/bin:/bin",
+                    "-e", "FREESURFER_HOME=/__validator_missing_freesurfer__",
+                    CONVERT_IMAGE, "./convert.sh",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            self.assertNotIn("command not found", result.stderr)
+            self.assertNotEqual(result.returncode, 127, result.stderr)
 
     def test_main_validates_with_overridden_pythonpath(self):
         with tempfile.TemporaryDirectory(prefix="freesurfer-validator-test-") as temporary:
