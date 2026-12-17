@@ -73,7 +73,7 @@ class LauncherTests(unittest.TestCase):
             self.assertNotIn("command not found", result.stderr)
             self.assertNotEqual(result.returncode, 127, result.stderr)
 
-    def test_main_validates_with_overridden_pythonpath(self):
+    def test_main_reads_utf8_config_with_overridden_pythonpath(self):
         with tempfile.TemporaryDirectory(prefix="freesurfer-validator-test-") as temporary:
             work = Path(temporary).resolve()
             for name in ("main", "validate.py"):
@@ -83,7 +83,8 @@ class LauncherTests(unittest.TestCase):
             (stats / "wmparc.stats").write_text(
                 "# Measure BrainSeg, BrainSegVol, Brain Segmentation Volume, 123.0, mm^3\n"
             )
-            (work / "config.json").write_text(json.dumps({"output": "subject"}))
+            config = {"output": "subject", "_outputs": [{"archive": {"desc": "検査"}}]}
+            (work / "config.json").write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
             runtime = work / "bin"
             runtime.mkdir()
             shim = runtime / "singularity"
@@ -102,7 +103,7 @@ class LauncherTests(unittest.TestCase):
                 image = arguments[image_index].removeprefix("docker://")
                 command = arguments[image_index + 1:]
                 if image == "brainlife/freesurfer-mini:6.0.1" and command == ["./convert.sh"]:
-                    # This import regression test has no MRI volumes; conversion is a separate stage.
+                    # This test has no MRI volumes. Conversion is a separate stage.
                     Path("conversion.skipped").touch()
                     sys.exit(0)
                 if image != "brainlife/validator-neuro-freesurfer:1.0":
@@ -112,6 +113,8 @@ class LauncherTests(unittest.TestCase):
                     "docker", "run", "--rm", "--platform", "linux/amd64", "--network", "none",
                     "--user", str(os.getuid()) + ":" + str(os.getgid()),
                     "-v", work + ":" + work, "-w", work,
+                    # Reproduce the ASCII default used on the cluster.
+                    "-e", "LC_ALL=C", "-e", "PYTHONUTF8=0", "-e", "PYTHONCOERCECLOCALE=0",
                     "-e", "PYTHONPATH=/__validator_missing_pythonpath__", image,
                 ] + command, timeout=120)
                 sys.exit(result.returncode)
