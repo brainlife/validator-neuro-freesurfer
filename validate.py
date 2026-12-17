@@ -29,7 +29,7 @@ def extract_measures(path):
 
     return measures
 
-with open('config.json') as config_f:
+with open('config.json', encoding='utf-8') as config_f:
     config = json.load(config_f)
     freesurfer_dir = config["output"]
 
